@@ -9,4 +9,3 @@ __pycache__/
 backups/
 *.junit.xml
 *.key
-mohasebe_known_hosts

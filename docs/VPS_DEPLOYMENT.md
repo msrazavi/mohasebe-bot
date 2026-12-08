@@ -32,15 +32,15 @@ UPDATE_MODE=polling
 BALE_DEEP_LINK_TEMPLATE=
 BOT_IMAGE=mohasebe-bot:dev
 BACKUP_AGE_RECIPIENT=age1...
-BACKUP_DIR=/srv/mohasebe/backups
+BACKUP_DIR=/opt/raaheroshan/mohasebe-bot/backups
 BACKUP_REMOTE=
 BACKUP_DAILY_KEEP=14
 BACKUP_WEEKLY_KEEP=8
 ```
 
 ```sh
-chmod 600 /srv/mohasebe/.env
-bash /srv/mohasebe/deploy/scripts/preflight.sh /srv/mohasebe
+chmod 600 /opt/raaheroshan/mohasebe-bot/.env
+bash /opt/raaheroshan/mohasebe-bot/deploy/scripts/preflight.sh /opt/raaheroshan/mohasebe-bot
 ```
 
 `preflight.sh` هیچ رازی چاپ نمی‌کند و فقط آمادگی را می‌سنجد. تا وقتی خط `FAIL` باقی است جلو نرو. اگر رمز `POSTGRES_PASSWORD` یا `APP_DB_PASSWORD` را بعد از اولین اجرا عوض کردی، volume موجود رمز نقش‌ها را تغییر نمی‌دهد و باید یا رمز قبلی را برگردانی یا با `ALTER ROLE` روی DB موجود رمز را عوض کنی.
@@ -63,40 +63,18 @@ shred -u /tmp/mohasebe-backup.key
 
 کلید خصوصی فقط روی کامپیوتر خودت (و مقصد امن) می‌ماند؛ بدون آن پشتیبان قابل بازیابی نیست. مقصد خارج از VPS با `BACKUP_REMOTE` و `rclone` تنظیم می‌شود؛ تا وقتی تنظیم نشده، پشتیبان فقط محلی است و این یک محدودیت شناخته‌شده است.
 
-۴. کلید SSH مخصوص Actions بساز. روی کامپیوتر خودت:
+۴. یک runner از نوع self-hosted روی همین VPS برای این repository ثبت کن. جزئیات و دستورهای دقیق در [CI/CD](GITHUB_CICD.md) است. کاربری که سرویس runner با آن اجرا می‌شود باید به `docker`، `bash`، `flock`، `age`، `git` و مسیر `/opt/raaheroshan/mohasebe-bot` دسترسی داشته باشد؛ دسترسی Docker قدرت مدیریتی روی میزبان مشترک می‌دهد.
 
-```sh
-ssh-keygen -t ed25519 -a 100 -N '' -f ~/.ssh/mohasebe_actions
-ssh-copy-id -i ~/.ssh/mohasebe_actions.pub USER@HOST
-```
+۵. اگر مسیر کلون چیزی جز `/opt/raaheroshan/mohasebe-bot` است، در GitHub یک variable به نام `DEPLOY_PATH` با همان مسیر مطلق بساز. هیچ راز SSH لازم نیست و پورت ۲۲ برای Actions باز نمی‌شود.
 
-اثر انگشت میزبان را از کانالی مستقل (کنسول پنل VPS) بگیر و با مقدار زیر مقایسه کن:
-
-```sh
-ssh-keyscan -t ed25519 HOST > mohasebe_known_hosts
-ssh-keygen -lf mohasebe_known_hosts
-```
-
-سپس اتصال غیرتعاملی را با همان تنظیمات workflow آزمایش کن:
-
-```sh
-ssh -i ~/.ssh/mohasebe_actions -o IdentitiesOnly=yes -o BatchMode=yes \
-  -o StrictHostKeyChecking=yes -o UserKnownHostsFile=./mohasebe_known_hosts \
-  USER@HOST 'cd /srv/mohasebe && git rev-parse HEAD && docker version && age --version'
-```
-
-کاربر SSH باید به `docker`، `bash`، `flock`، `age` و مسیر `/srv/mohasebe` دسترسی داشته باشد. دسترسی Docker قدرت مدیریتی روی میزبان مشترک می‌دهد؛ اگر حساب محدود است، اپراتور میزبان مسیر انتشار را خودش اجرا کند.
-
-۵. پنج راز را در GitHub Environment به نام `production` بگذار (`VPS_HOST`، `VPS_USER`، `VPS_SSH_PRIVATE_KEY`، `VPS_KNOWN_HOSTS`، `DEPLOY_PATH`). دستورهای دقیق در [CI/CD](GITHUB_CICD.md) است. اگر required reviewers فعال باشد، هر انتشار منتظر تأیید دستی می‌ماند؛ برای انتشار خودکار آن را خاموش بگذار.
-
-۶. اولین انتشار را با rerun کردن workflow ناموفق یا با push بعدی روی `main` انجام بده. مسیر واقعی: `push main → CI → Deploy production → SSH → build → DB check → backup (اگر داده باشد) → migrate → doctor → readiness → current`. موفقیت یعنی job سبز، `docker compose -p mohasebe ps` سالم و پاسخ `/start` در بله.
+۶. اولین انتشار را با `Run workflow` روی `Deploy production` یا با push بعدی روی `main` انجام بده. مسیر واقعی: `push main → CI → Deploy production (روی runner داخل VPS) → sync checkout → stage release → build → DB check → backup (اگر داده باشد) → migrate → doctor → readiness → current`. موفقیت یعنی job سبز، `docker compose -p mohasebe ps` سالم و پاسخ `/start` در بله.
 
 ## انتشار دستی (فقط در شرایط اضطراری)
 
 اگر Actions در دسترس نیست، محتوای نسخه را به `$ROOT/releases/$SHA` منتقل کن و بزن:
 
 ```sh
-ROOT=/srv/mohasebe
+ROOT=/opt/raaheroshan/mohasebe-bot
 SHA=REPLACE_WITH_40_CHARACTER_COMMIT_SHA
 bash "$ROOT/releases/$SHA/deploy/scripts/release.sh" "$ROOT" "$SHA"
 ```

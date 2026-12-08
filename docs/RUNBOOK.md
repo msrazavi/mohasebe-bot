@@ -1,7 +1,7 @@
 # فرمان‌های بهره‌برداری
 
 ```sh
-ROOT=/srv/mohasebe
+ROOT=/opt/raaheroshan/mohasebe-bot
 bash "$ROOT/deploy/scripts/preflight.sh" "$ROOT"
 RELEASE=$(readlink -f "$ROOT/current")
 export BOT_IMAGE="mohasebe-bot:${RELEASE##*/}"
