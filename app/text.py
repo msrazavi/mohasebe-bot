@@ -30,7 +30,7 @@ STALE = "این دکمه قدیمی یا در دسترس نیست؛ از خان�
 
 def menu():
     return message(
-        "خانه 🌱",
+        "خانه 🏠🌱",
         [
             [button("امروز من", "1:today"), button("عادت‌های من", "1:habits")],
             [button("افزودن عادت", "1:newh"), button("گروه‌های من", "1:groups")],
