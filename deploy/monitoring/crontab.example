@@ -1,4 +1,4 @@
-# user crontab; replace /srv/mohasebe with DEPLOY_PATH; set an external MAILTO
+# user crontab; replace /opt/raaheroshan/mohasebe with DEPLOY_PATH; set an external MAILTO
 MAILTO=ops@example.invalid
-20 2 * * * /bin/bash /srv/mohasebe/current/deploy/scripts/scheduled-backup.sh /srv/mohasebe daily
-45 2 * * 0 /bin/bash /srv/mohasebe/current/deploy/scripts/scheduled-backup.sh /srv/mohasebe weekly
+20 2 * * * /bin/bash /opt/raaheroshan/mohasebe/current/deploy/scripts/scheduled-backup.sh /opt/raaheroshan/mohasebe daily
+45 2 * * 0 /bin/bash /opt/raaheroshan/mohasebe/current/deploy/scripts/scheduled-backup.sh /opt/raaheroshan/mohasebe weekly
