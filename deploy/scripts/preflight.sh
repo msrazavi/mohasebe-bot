@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Read-only readiness check for the shared VPS. It never prints secret values.
 set -Eeuo pipefail
-root=${1:-/opt/raaheroshan/mohasebe}
+root=${1:-/opt/raaheroshan/mohasebe-bot}
 env_file="$root/.env"
 failures=0
 ok() { printf 'OK   %s\n' "$1"; }
