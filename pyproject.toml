@@ -1,0 +1,31 @@
+[project]
+name = "mohasebe-bot"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "psycopg[binary]>=3.2,<4",
+    "httpx>=0.28,<0.29",
+    "tzdata>=2025.2",
+    "jdatetime==6.1.1",
+]
+
+[dependency-groups]
+dev = ["ruff>=0.12", "mypy>=1.17", "pytest>=8.4", "pip-audit>=2.9"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.mypy]
+check_untyped_defs = true
+warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["integration: requires disposable PostgreSQL"]

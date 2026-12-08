@@ -1,0 +1,4 @@
+# user crontab; replace /srv/mohasebe with DEPLOY_PATH; set an external MAILTO
+MAILTO=ops@example.invalid
+20 2 * * * /bin/bash /srv/mohasebe/current/deploy/scripts/scheduled-backup.sh /srv/mohasebe daily
+45 2 * * 0 /bin/bash /srv/mohasebe/current/deploy/scripts/scheduled-backup.sh /srv/mohasebe weekly

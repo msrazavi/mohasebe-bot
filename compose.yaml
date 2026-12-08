@@ -1,0 +1,62 @@
+name: mohasebe
+
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: docker-mirror.liara.ir/library/postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=20", "-c", "work_mem=2MB", "-c", "maintenance_work_mem=16MB"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+      POSTGRES_DB: mohasebe
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/docker/01-init-user.sh:/docker-entrypoint-initdb.d/01-init-user.sh:ro
+    networks: [database]
+    restart: unless-stopped
+    logging: *logs
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "mohasebe"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  bot:
+    image: ${BOT_IMAGE:-mohasebe-bot:dev}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      BALE_TOKEN: ${BALE_TOKEN:-}
+      UPDATE_MODE: ${UPDATE_MODE:-polling}
+      BALE_DEEP_LINK_TEMPLATE: ${BALE_DEEP_LINK_TEMPLATE:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [database, outbound]
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    restart: unless-stopped
+    stop_grace_period: 40s
+    logging: *logs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 8
+      start_period: 35s
+
+networks:
+  database:
+    internal: true
+  outbound: {}
+
+volumes:
+  pgdata: {}

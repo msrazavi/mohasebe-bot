@@ -1,0 +1,58 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: docker-mirror.liara.ir/library/postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
+        env:
+          POSTGRES_PASSWORD: qa_db_password
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:qa_db_password@127.0.0.1:5432/postgres
+      BALE_TOKEN: 0:MOCK_ONLY_NOT_USED_NETWORK
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.5'
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --locked ruff format --check app tests
+      - run: uv run --locked ruff check app tests
+      - run: uv run --locked mypy app
+      - run: uv run --locked python -m pytest -m 'not integration' --junitxml=unit.junit.xml
+      - run: uv run --locked python -m pytest -m integration --junitxml=integration.junit.xml
+      - name: Apply migrations twice
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+        run: |
+          uv run --locked python -m app migrate
+          uv run --locked python -m app migrate
+      - run: docker build --tag mohasebe-bot:ci .
+      - name: Verify container identity
+        run: docker run --rm --entrypoint id mohasebe-bot:ci -u | grep -x 10001
+      - name: Audit locked Python runtime packages
+        run: |
+          uv export --locked --quiet --no-dev --no-emit-project --output-file runtime.requirements.txt
+          uv run --locked pip-audit --disable-pip --no-deps --require-hashes -r runtime.requirements.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: '*.junit.xml'
+          if-no-files-found: ignore
