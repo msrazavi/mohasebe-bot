@@ -20,7 +20,12 @@ if [[ "$old" == "$release" ]]; then
 fi
 docker build --tag "$BOT_IMAGE" "$release"
 compose "$release" up -d --no-recreate --wait --wait-timeout 100 db
-bash "$release/deploy/scripts/backup.sh" "$release" "$env_file" deploy
+if [[ "$(compose "$release" exec -T db psql -U postgres -d mohasebe -tAc \
+  "SELECT to_regclass('public.schema_versions') IS NOT NULL" | tr -d '[:space:]')" == "f" ]]; then
+  echo 'fresh database: no application data yet, skipping the pre-release backup' >&2
+else
+  bash "$release/deploy/scripts/backup.sh" "$release" "$env_file" deploy
+fi
 rollback() {
   if [[ -n "$old" && "$old" != "$release" ]]; then
     export BOT_IMAGE="mohasebe-bot:${old##*/}"
@@ -31,9 +36,10 @@ rollback() {
 }
 compose "$release" stop bot
 if ! compose "$release" run --rm --no-deps bot migrate ||
+   ! compose "$release" run --rm --no-deps bot doctor ||
    ! compose "$release" up -d --no-deps --no-build --wait --wait-timeout 150 bot; then
   rollback
-  echo 'release did not pass migration/readiness' >&2
+  echo 'release did not pass migration/doctor/readiness' >&2
   exit 1
 fi
 pointer="$root/.current.$sha.$$"

@@ -6,9 +6,20 @@ from urllib.parse import quote
 
 import httpx
 
+TOKEN_PATTERN = r"[0-9]+:[A-Za-z0-9_-]+"
+
 for logger_name in ("httpx", "httpcore"):
     logging.getLogger(logger_name).disabled = True
     logging.getLogger(logger_name).propagate = False
+
+
+def valid_token(token: str) -> bool:
+    """Shape check only; it never proves the token is accepted by Bale."""
+    return re.fullmatch(TOKEN_PATTERN, token) is not None
+
+
+class ConfigError(ValueError):
+    """Deployment configuration is wrong; the message is safe to show to an operator."""
 
 
 class BaleError(Exception):
@@ -24,8 +35,10 @@ class BaleError(Exception):
 
 class Bale:
     def __init__(self, token: str, transport: httpx.BaseTransport | None = None):
-        if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token):
-            raise ValueError("BALE_TOKEN is missing or malformed")
+        if not valid_token(token):
+            raise ConfigError(
+                "BALE_TOKEN is missing or malformed; set the token issued by @botfather"
+            )
         self._path = f"https://tapi.bale.ai/bot{quote(token, safe=':')}/"
         self._http = httpx.Client(transport=transport, trust_env=False, follow_redirects=False)
 

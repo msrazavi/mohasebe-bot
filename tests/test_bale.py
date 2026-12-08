@@ -3,7 +3,16 @@ import json
 import httpx
 import pytest
 
-from app.bale import Bale, BaleError, button, message, parse
+from app.bale import Bale, BaleError, ConfigError, button, message, parse, valid_token
+
+
+def test_token_shape_validation():
+    assert valid_token("123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw")
+    assert valid_token("0:MOCK_ONLY_NOT_USED_NETWORK")
+    for bad in ("", "123456789", ":abc", "abc:def", "123:abc def", "123:abc\n", " 123:abc"):
+        assert not valid_token(bad)
+    with pytest.raises(ConfigError):
+        Bale("not-a-token")
 
 
 def test_official_payloads():
