@@ -12,6 +12,7 @@ RUN groupadd --gid 10001 bot && useradd --uid 10001 --gid bot --no-create-home b
 COPY --from=builder /opt/raaheroshan/mohasebe-bot/.venv .venv
 COPY app app
 COPY migrations migrations
+RUN chmod -R a+rX app migrations
 USER 10001:10001
 ENTRYPOINT ["python", "-m", "app"]
 CMD ["run"]

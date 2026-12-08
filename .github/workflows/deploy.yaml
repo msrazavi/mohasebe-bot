@@ -57,16 +57,20 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -Eeuo pipefail
-          umask 077
+          # 022 keeps the staged tree world-readable: docker build copies these
+          # modes into the image and the bot runs as uid 10001.
+          umask 022
           cd "$DEPLOY_PATH"
           test -r "$DEPLOY_PATH/.env"
           mkdir -p "$DEPLOY_PATH/releases"
           stage=$(mktemp -d "$DEPLOY_PATH/releases/.incoming.XXXXXX")
           trap 'rm -rf -- "$stage"' EXIT
           git archive "$SHA" | tar -x -C "$stage"
+          chmod -R a+rX "$stage"
           if [[ ! -d "$DEPLOY_PATH/releases/$SHA" ]]; then
             mv -T "$stage" "$DEPLOY_PATH/releases/$SHA"
           fi
+          chmod -R a+rX "$DEPLOY_PATH/releases/$SHA"
           bash "$DEPLOY_PATH/releases/$SHA/deploy/scripts/release.sh" "$DEPLOY_PATH" "$SHA"
 
       - name: Report deployment state on failure
